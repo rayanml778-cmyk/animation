@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ink Motion – Monochrome Cinematic Animator</title>
 <style>
-:root{--bg:#07080a;--panel:#0f1011;--card:#161718;--line:#262729;--text:#dcdcdc;--dim:#8a8a8a;--hi:#f7f7f7}
+:root{--bg:#07080a;--panel:#0e0e0e;--card:#161616;--line:#262626;--text:#dcdcdc;--dim:#8c8c8c;--hi:#f7f7f7}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);
   font:14px/1.4 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
@@ -22,7 +22,7 @@ canvas{display:block;width:100%;height:100%}
 .panel{background:var(--panel);border-left:1px solid var(--line);padding:16px;overflow-y:auto;display:grid;gap:14px;align-content:start}
 h1{margin:0;font-size:16px;font-weight:600;letter-spacing:.02em}
 h1 small{display:block;color:var(--dim);font-weight:400;font-size:12px;margin-top:2px}
-.drop{border:1px dashed #3a3b3d;border-radius:12px;padding:14px;text-align:center;color:var(--dim);cursor:pointer}
+.drop{border:1px dashed #3a3a3a;border-radius:12px;padding:14px;text-align:center;color:var(--dim);cursor:pointer}
 .drop:hover,.drop.over{border-color:var(--hi);color:var(--text)}
 .thumbs{display:flex;gap:8px;flex-wrap:wrap}
 .th{position:relative;width:54px;height:96px;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
@@ -40,9 +40,9 @@ input[type=range]{width:100%;accent-color:#dcdcdc;height:28px}
 .tg{display:flex;flex-wrap:wrap;gap:6px}
 .tg label{padding:7px 12px;border-radius:99px;background:var(--card);border:1px solid var(--line);cursor:pointer;user-select:none}
 .tg input{display:none}.tg input:checked+span{color:var(--hi)}
-.tg label:has(input:checked){background:#232425;border-color:#4a4b4d}
+.tg label:has(input:checked){background:#222;border-color:#4a4a4a}
 .row{display:flex;gap:8px}.row>*{flex:1}
-.btn:hover{background:#1d1e20}
+.btn:hover{background:#1d1d1d}
 .btn.primary{background:var(--hi);color:#040404;border-color:var(--hi);font-weight:600}
 .btn.primary:hover{background:#fff}
 .btn:disabled,select:disabled,.seg button:disabled{opacity:.45;cursor:default}
@@ -51,6 +51,10 @@ input[type=range]{width:100%;accent-color:#dcdcdc;height:28px}
 #dl{display:none}#dl.on{display:block}
 #vid{display:none;width:100%;max-height:260px;border-radius:10px;background:#040404}#vid.on{display:block}
 .link{color:var(--hi);text-decoration:underline}
+textarea{font:inherit;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;resize:vertical;width:100%}
+.hint{font-size:12px;color:var(--dim);min-height:16px}
+.btn.on{background:var(--hi);color:#040404;border-color:var(--hi)}
+.th{cursor:pointer}.th.sel{box-shadow:0 0 0 2px var(--hi)}
 @media (max-width:860px){
   .app{grid-template-columns:1fr;height:auto;min-height:100dvh}
   .stage-col{height:62dvh}
@@ -81,6 +85,13 @@ input[type=range]{width:100%;accent-color:#dcdcdc;height:28px}
           <option value="pulse">Tension pulse &amp; impact</option>
           <option value="close">Close-up focus</option>
         </select></div>
+      <div class="grp"><label class="l">Describe the motion (EN / FR / Darija)</label>
+        <textarea id="desc" rows="3" placeholder="e.g. hair blowing in wind, slow breathing, rain, trembling with anger"></textarea><div class="hint" id="fxs"></div></div>
+      <div class="grp"><label class="l"><span>Living motion (image deformation)</span><b id="lv">70</b></label><input type="range" id="liv" min="0" max="100" value="70"></div>
+      <div class="grp"><label class="l">Motion mask (only painted areas move)</label>
+        <div class="row"><button class="btn" id="paint">Paint area</button><button class="btn" id="erase">Eraser</button></div>
+        <label class="l"><span>Brush size</span></label><input type="range" id="brush" min="6" max="60" value="24">
+        <button class="btn" id="mclear">Reset mask (move all)</button></div>
       <div class="grp"><label class="l"><span>Motion intensity</span><b id="iv">75</b></label><input type="range" id="int" min="0" max="100" value="75"></div>
       <div class="grp"><label class="l"><span>Motion speed</span><b id="sv">1.0×</b></label><input type="range" id="spd" min="50" max="200" value="100"></div>
       <div class="grp"><label class="l">Clip duration</label>
@@ -92,6 +103,9 @@ input[type=range]{width:100%;accent-color:#dcdcdc;height:28px}
           <label><input type="checkbox" id="fGrain" checked><span>Grain</span></label>
           <label><input type="checkbox" id="fVig" checked><span>Vignette</span></label>
           <label><input type="checkbox" id="fDust" checked><span>Dust</span></label>
+          <label><input type="checkbox" id="fSpeed" checked><span>Speed lines</span></label>
+          <label><input type="checkbox" id="fImp" checked><span>Impact frames</span></label>
+          <label><input type="checkbox" id="fShake" checked><span>Panel shake</span></label>
         </div></div>
       <div class="row"><button class="btn" id="play">Pause</button><button class="btn" id="clear">Clear images</button></div>
       <button class="btn primary" id="render">Render &amp; Download Video</button>
@@ -117,7 +131,7 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const ease=u=>u*u*(3-2*u),ease5=u=>u<.5?16*u**5:1-(-2*u+2)**5/2;
 
-const S={imgs:[],style:"auto",I:.75,V:1,D:8,bloom:true,half:true,grain:true,vig:true,dust:true,playing:true};
+const S={imgs:[],style:"auto",I:.75,V:1,D:8,bloom:true,half:true,grain:true,vig:true,dust:true,playing:true,L:.7,speed:true,imp:true,shake:true,paint:false,erase:false,sel:0,fx:{wind:.3,hair:.45,breath:.6,water:0,shake:0,float:0,rain:0}};
 let fb=null,rec=null,clock=0,last=performance.now();
 
 /* ---------- image prep: monochrome levels, ink layer, focal points ---------- */
@@ -140,7 +154,8 @@ function prepare(src){
   const ii=ig.getImageData(0,0,ink.width,ink.height),q=ii.data;
   for(let i=0;i<q.length;i+=4){const v=(q[i]-4)/243;q[i]=q[i+1]=q[i+2]=4;q[i+3]=(1-sm(.12,.5,v))*230}
   ig.putImageData(ii,0,0);
-  return {c,ink,focal:findFocal(c)};
+  const flat=o=>{const f=mk(o.width,o.height);f.getContext("2d").drawImage(o,0,0);return f};
+  return {c:flat(c),ink:flat(ink),focal:findFocal(c),mask:mk(IW>>2,IH>>2),hasMask:false};   // plain canvases stay GPU-backed -> smooth playback
 }
 function findFocal(c){
   const w=108,h=192,s=mk(w,h),g=s.getContext("2d",{willReadFrequently:true});g.drawImage(c,0,0,w,h);
@@ -180,6 +195,26 @@ function makeFallback(){
   return prepare(c);
 }
 
+/* ---------- living motion: procedural mesh-style deformation (48 strips) ---------- */
+const NS=48,DX=new Float32Array(NS+1),DY=new Float32Array(NS+1);let curT=0,curEnv=0;const shk={x:0,y:0};
+function warp(g,src,sx,sy,sw,sh){
+  const F=S.fx,L=S.L,t=curT,V=S.V;
+  if(L<.01){g.drawImage(src,sx,sy,sw,sh,0,0,CW,CH);return}
+  const h=sh/NS,dh=CH/NS,pad=24,gu=.65+.35*Math.sin(t*.7*V),bt=beat(t);
+  for(let i=0;i<=NS;i++){
+    const u=i/NS,top=Math.pow(1-u,1.3),w=F.wind*(.4+.6*top)+F.hair*top*1.3;
+    const dx=w*gu*(Math.sin(u*7-t*2.1*V)*11+Math.sin(u*15-t*3.6*V)*5)          // wind / hair / cloth sway
+      +F.water*Math.sin(u*46+t*3.2*V)*6*sm(.25,.55,u)                           // ripple
+      +F.shake*(.35+bt)*(Math.sin(t*83+u*61)+Math.sin(t*57-u*37))*3.5;          // tremble on beats
+    const dy=F.breath*(Math.sin(t*1.7*V)+.3*Math.sin(t*3.4*V))*(1-u)*14        // breathing
+      +F.float*Math.sin(t*1.1*V)*16+F.shake*bt*Math.sin(t*97)*5;
+    DX[i]=clamp(dx*L,-pad,pad);DY[i]=dy*L;
+  }
+  for(let i=0;i<NS;i++){
+    const y0=i?i*dh+DY[i]:-40,y1=i<NS-1?(i+1)*dh+DY[i+1]+1:CH+40;
+    g.drawImage(src,sx,sy+i*h,sw,h+.5,DX[i]-pad,y0,CW+2*pad,y1-y0);
+  }
+}
 /* ---------- camera ---------- */
 function beat(t){const ph=t*66*S.V/60,b=ph%1;return Math.exp(-b*6)*(Math.floor(ph)%4===0?1:.55)}
 function cam(st,u,t,im,idx,n){
@@ -210,14 +245,24 @@ function cam(st,u,t,im,idx,n){
   const hw=.5/z;
   return {z,x:clamp(x,hw,1-hw),y:clamp(y,hw,1-hw),sx,sy,fl};
 }
+const OC=mk(2,2),oc=OC.getContext("2d");
 function drawOne(im,c,a){
-  const sw=IW/c.z,sh=IH/c.z,sx=clamp(c.x*IW-sw/2,0,IW-sw),sy=clamp(c.y*IH-sh/2,0,IH-sh),m=1.015*Q;
-  ctx.setTransform(m,0,0,m,(CW*Q-m*CW)/2+c.sx*Q,(CH*Q-m*CH)/2+c.sy*Q);
-  ctx.globalAlpha=a;ctx.drawImage(im.c,sx,sy,sw,sh,0,0,CW,CH);
-  if(S.I>.02){                                       // ink layer drifts slightly faster -> depth
-    const z2=c.z*1.012,w2=IW/z2,h2=IH/z2,x2=.5+(c.x-.5)*1.08,y2=.5+(c.y-.5)*1.08,k=im.ink.width/IW;
-    ctx.globalAlpha=a*(.3+.3*S.I);
-    ctx.drawImage(im.ink,clamp(x2*IW-w2/2,0,IW-w2)*k,clamp(y2*IH-h2/2,0,IH-h2)*k,w2*k,h2*k,0,0,CW,CH);
+  const sw=IW/c.z,sh=IH/c.z,sx=clamp(c.x*IW-sw/2,0,IW-sw),sy=clamp(c.y*IH-sh/2,0,IH-sh),m=(1.015+.03*S.L)*Q,
+    tx=(CW*Q-m*CW)/2+(c.sx+shk.x)*Q,ty=(CH*Q-m*CH)/2+(c.sy+shk.y)*Q;
+  const z2=c.z*1.012,w2=IW/z2,h2=IH/z2,x2=.5+(c.x-.5)*1.08,y2=.5+(c.y-.5)*1.08,k=im.ink.width/IW,
+    ix=clamp(x2*IW-w2/2,0,IW-w2)*k,iy=clamp(y2*IH-h2/2,0,IH-h2)*k,ink=S.I>.02,f=.3+.3*S.I;
+  const pass=(g,warped,al)=>{g.setTransform(m,0,0,m,tx,ty);g.globalAlpha=al;
+    if(warped)warp(g,im.c,sx,sy,sw,sh);else g.drawImage(im.c,sx,sy,sw,sh,0,0,CW,CH);
+    if(ink){g.globalAlpha=al*f;if(warped)warp(g,im.ink,ix,iy,w2*k,h2*k);else g.drawImage(im.ink,ix,iy,w2*k,h2*k,0,0,CW,CH)}};
+  if(!im.hasMask)pass(ctx,true,a);
+  else{                                              // painted mask: static image + moving layer shown only inside the mask
+    pass(ctx,false,a);
+    if(OC.width!==cv.width||OC.height!==cv.height){OC.width=cv.width;OC.height=cv.height}
+    oc.setTransform(1,0,0,1,0,0);oc.globalCompositeOperation="source-over";oc.globalAlpha=1;oc.clearRect(0,0,OC.width,OC.height);
+    pass(oc,true,1);
+    const q=im.mask.width/IW;oc.setTransform(m,0,0,m,tx,ty);oc.globalAlpha=1;oc.globalCompositeOperation="destination-in";
+    oc.drawImage(im.mask,sx*q,sy*q,sw*q,sh*q,0,0,CW,CH);oc.globalCompositeOperation="source-over";
+    ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=a;ctx.drawImage(OC,0,0);
   }
   base();ctx.globalAlpha=1;
 }
@@ -248,6 +293,22 @@ const bA=mk(108,192),bT=mk(108,192),bB=mk(27,48),aX=bA.getContext("2d"),tX=bT.ge
 const dust=Array.from({length:70},(_,i)=>({x:Math.random()*CW,y:Math.random()*CH,r:1+Math.random()*3.5,
   vx:6+Math.random()*16,vy:10+Math.random()*30,a:.15+Math.random()*.45,f:.5+Math.random()*1.5,p:Math.random()*6.3,
   c:[C.white,C.mid,C.black][i%3]}));
+const rain=Array.from({length:110},()=>({x:Math.random()*(CW+300),y:Math.random()*CH,l:60+Math.random()*90,s:1400+Math.random()*900,a:.2+Math.random()*.4}));
+const SL=Array.from({length:84},(_,i)=>({a:Math.random()*6.2832,w:.004+Math.random()*.014,r:CH*(.2+Math.random()*.16),c:i%4?C.white:C.light}));
+function speedLines(t,e){
+  const st=Math.floor(t*14),cx=CW/2,cy=CH/2,R=CH*1.1;ctx.globalAlpha=Math.min(.75,e*.9*(.4+S.I));
+  for(let i=0;i<SL.length;i++){const p=SL[i],j=Math.sin(i*12.9898+st*78.233)*43758.5453,f=j-Math.floor(j),a=p.a+(f-.5)*.04,w=p.w*(.6+f),r=p.r*(.8+.5*f);
+    ctx.fillStyle=p.c;ctx.beginPath();ctx.moveTo(cx+Math.cos(a-w)*R,cy+Math.sin(a-w)*R);ctx.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);
+    ctx.lineTo(cx+Math.cos(a+w)*R,cy+Math.sin(a+w)*R);ctx.fill()}
+  ctx.globalAlpha=1}
+function impactEnv(t){const V=S.V,n=list().length,seg=S.D/n,ph=t*1.1*V;let e=0;
+  if(Math.floor(ph)%4===0)e=Math.exp(-(ph%1)/(1.1*V)*9);
+  if(n>1){const k=Math.round(t/seg);if(k>=1&&k<n){const d=t-k*seg;if(d>=-.03)e=Math.max(e,Math.exp(-Math.max(0,d)*10))}}
+  return e}
+function impactFrame(t){const V=S.V,n=list().length,seg=S.D/n,ph=t*1.1*V;       // ~3 inverted frames at cuts and every 8th beat
+  if(t>.5&&Math.floor(ph)%8===0&&(ph%1)/(1.1*V)<.055)return true;
+  if(n>1){const k=Math.round(t/seg);if(k>=1&&k<n&&Math.abs(t-k*seg)<.04)return true}
+  return false}
 function bloom(){
   aX.globalCompositeOperation="source-over";aX.drawImage(cv,0,0,108,192);
   tX.drawImage(bA,0,0);aX.globalCompositeOperation="multiply";aX.drawImage(bT,0,0);aX.globalCompositeOperation="source-over";
@@ -264,8 +325,13 @@ function fx(t,fl){
     const x=((p.x+t*p.vx*V+Math.sin(t*.4+p.p)*30)%CW+CW)%CW,y=((p.y-t*p.vy*V)%CH+CH)%CH;
     ctx.globalAlpha=p.a*(.6+.4*Math.sin(t*p.f+p.p));ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(x,y,p.r,0,6.2832);ctx.fill()}
     ctx.globalAlpha=1}
+  if(S.speed&&curEnv>.02)speedLines(t,curEnv);
+  if(S.fx.rain>0){ctx.lineWidth=2;ctx.strokeStyle=C.light;for(const p of rain){
+    const y=((p.y+t*p.s*S.V)%(CH+200))-100,x=p.x-y*.18-150;ctx.globalAlpha=p.a*Math.min(1,S.L+.3);
+    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-p.l*.18,y+p.l);ctx.stroke()}ctx.globalAlpha=1}
   if(S.grain){ctx.globalAlpha=.2;ctx.drawImage(GR[(gf++)%3],0,0,CW,CH);ctx.globalAlpha=1}
   if(fl>.005){ctx.globalAlpha=Math.min(.35,fl);ctx.fillStyle=C.white;ctx.fillRect(0,0,CW,CH);ctx.globalAlpha=1}
+  if(S.imp&&S.I>.15&&impactFrame(t)){ctx.globalCompositeOperation="difference";ctx.fillStyle=C.white;ctx.fillRect(0,0,CW,CH);ctx.globalCompositeOperation="source-over"}
   const fe=Math.min(t,S.D-t)/.3;
   if(fe<1){ctx.globalAlpha=1-Math.max(0,fe);ctx.fillStyle=C.black;ctx.fillRect(0,0,CW,CH);ctx.globalAlpha=1}
 }
@@ -273,6 +339,10 @@ function fx(t,fl){
 /* ---------- frame ---------- */
 function list(){return S.imgs.length?S.imgs:[fb]}
 function draw(t){
+  curT=t;
+  if(S.paint&&S.imgs.length){const im=S.imgs[S.sel];base();ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1;
+    ctx.drawImage(im.c,0,0,IW,IH,0,0,CW,CH);ctx.globalAlpha=im.hasMask?.55:0;ctx.drawImage(im.mask,0,0,CW,CH);ctx.globalAlpha=1;return}
+  curEnv=impactEnv(t);shk.x=S.shake?Math.sin(t*131)*16*S.I*curEnv:0;shk.y=S.shake?Math.cos(t*107)*12*S.I*curEnv:0;
   const L=list(),n=L.length,seg=S.D/n,h=n>1?Math.min(.25,seg*.12):0;
   base();ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
   ctx.fillStyle=C.black;ctx.fillRect(0,0,CW,CH);
@@ -300,7 +370,7 @@ function loop(now){
   try{
     draw(t);
     if(rec&&rec.track&&now-rec.lastCap>=31){rec.track.requestFrame();rec.lastCap=now;rec.frames++}
-  }catch(err){console.error(err);status("Draw error: "+err.message)}
+  }catch(err){if(!loop.err){loop.err=1;console.error(err);status("Draw error: "+err.message)}}
 }
 
 /* ---------- UI ---------- */
@@ -311,11 +381,13 @@ function fit(){const cs=getComputedStyle(col),aw=col.clientWidth-parseFloat(cs.p
 new ResizeObserver(fit).observe(col);fit();
 function status(s){$("status").textContent=s}
 function refresh(){
-  $("tag").style.display=S.imgs.length?"none":"block";
+  S.sel=clamp(S.sel,0,Math.max(0,S.imgs.length-1));
+  if(!S.imgs.length&&S.paint){S.paint=false;$("paint").classList.remove("on")}
+  setTag();
   const box=$("thumbs");box.innerHTML="";
   S.imgs.forEach((im,i)=>{const d=document.createElement("div");d.className="th";const c=mk(54,96);
     c.getContext("2d").drawImage(im.c,0,0,54,96);const b=document.createElement("button");b.textContent="×";b.setAttribute("aria-label","Remove image");
-    b.onclick=()=>{S.imgs.splice(i,1);refresh()};d.append(c,b);box.append(d)});
+    b.onclick=e=>{e.stopPropagation();S.imgs.splice(i,1);refresh()};d.classList.toggle("sel",i===S.sel);d.onclick=()=>{S.sel=i;refresh()};d.append(c,b);box.append(d)});
 }
 async function addFiles(files){
   const fs=[...files].filter(f=>f.type.startsWith("image/"));
@@ -335,12 +407,41 @@ $("drop").onclick=e=>{if(e.target.tagName!=="INPUT"&&e.target.tagName!=="LABEL")
 ["dragenter","dragover"].forEach(n=>addEventListener(n,e=>{e.preventDefault();stage.classList.add("over");$("drop").classList.add("over")}));
 ["dragleave","drop"].forEach(n=>addEventListener(n,e=>{e.preventDefault();stage.classList.remove("over");$("drop").classList.remove("over")}));
 addEventListener("drop",e=>{if(e.dataTransfer&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files)});
+const KW={wind:/wind|vent\b|breeze|gust|blow|\brih|ri7|hawa|ريح|هواء/,hair:/hair|cheveu|chaar|cha3r|sha3r|شعر|cape|scarf|cloth|robe|coat|flag|ktaf|tissu/,
+  breath:/breath|respir|tnefes|tnafes|نفس|chest|alive|idle|calm/,water:/water|wave|ripple|\bsea\b|ocean|bhar|\beau\b|ماء|موج|بحر/,
+  shake:/shake|tremb|quake|rjef|rajf|ihtiz|اهتز|رجف|rage|anger|impact|ghadab|غضب|power/,float:/float|hover|fly|levit|tayr|طير|dream|weightless/,rain:/rain|storm|pluie|chta|شتا|مطر/};
+function parseDesc(){
+  const v=$("desc").value.toLowerCase().trim(),F=S.fx,on=[];for(const k in F)F[k]=0;
+  for(const k in KW)if(v&&KW[k].test(v))F[k]=1;
+  if(F.hair&&!F.wind)F.wind=.4;
+  if(!Object.values(F).some(x=>x>0)){F.breath=.6;F.wind=.3;F.hair=.45}
+  const m=/strong|heavy|violent|intense|fast|9awi|qawi|قوي/.test(v)?1.4:/slight|subtle|soft|gentle|slow|light|khfif|chwiya|خفيف/.test(v)?.6:1;
+  for(const k in F){F[k]*=m;if(F[k]>0)on.push(k)}
+  $("fxs").textContent="Active: "+on.join(" · ")+(v&&!on.length?"":"")}
+$("desc").oninput=parseDesc;
+$("liv").oninput=e=>{S.L=e.target.value/100;$("lv").textContent=e.target.value};
 $("style").onchange=e=>S.style=e.target.value;
 $("int").oninput=e=>{S.I=e.target.value/100;$("iv").textContent=e.target.value};
 $("spd").oninput=e=>{S.V=e.target.value/100;$("sv").textContent=S.V.toFixed(2).replace(/0$/,"")+"×"};
 $("dur").onclick=e=>{const b=e.target.closest("button");if(!b||b.disabled)return;S.D=+b.dataset.d;
   [...$("dur").children].forEach(x=>x.classList.toggle("on",x===b));clock%=S.D};
-for(const [id,k] of [["fBloom","bloom"],["fHalf","half"],["fGrain","grain"],["fVig","vig"],["fDust","dust"]])$(id).onchange=e=>S[k]=e.target.checked;
+for(const [id,k] of [["fBloom","bloom"],["fHalf","half"],["fGrain","grain"],["fVig","vig"],["fDust","dust"],["fSpeed","speed"],["fImp","imp"],["fShake","shake"]])$(id).onchange=e=>S[k]=e.target.checked;
+function setTag(){const t=$("tag"),p=S.paint&&S.imgs.length;t.textContent=p?"Paint white where motion should happen":"Fallback preview · drop 9:16 images";t.style.display=(p||!S.imgs.length)?"block":"none"}
+let pdn=false,lp=null;
+function stamp(im,x,y){const g=im.mask.getContext("2d"),R=+$("brush").value;
+  g.globalCompositeOperation=S.erase?"destination-out":"source-over";
+  const gr=g.createRadialGradient(x,y,R*.35,x,y,R);gr.addColorStop(0,"rgba(247,247,247,1)");gr.addColorStop(1,"rgba(247,247,247,0)");
+  g.fillStyle=gr;g.beginPath();g.arc(x,y,R,0,6.2832);g.fill()}
+function paintAt(e){const im=S.imgs[S.sel];if(!im)return;const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*im.mask.width,y=(e.clientY-r.top)/r.height*im.mask.height;
+  if(!im.hasMask){if(S.erase){const g=im.mask.getContext("2d");g.globalCompositeOperation="source-over";g.fillStyle=C.white;g.fillRect(0,0,im.mask.width,im.mask.height)}im.hasMask=true}
+  const R=+$("brush").value*.4;if(lp){const d=Math.hypot(x-lp[0],y-lp[1]),n=Math.max(1,Math.ceil(d/R));for(let i=1;i<=n;i++)stamp(im,lerp(lp[0],x,i/n),lerp(lp[1],y,i/n))}else stamp(im,x,y);lp=[x,y]}
+cv.addEventListener("pointerdown",e=>{if(!S.paint)return;pdn=true;lp=null;cv.setPointerCapture(e.pointerId);paintAt(e)});
+cv.addEventListener("pointermove",e=>{if(pdn)paintAt(e)});
+for(const n of["pointerup","pointercancel"])cv.addEventListener(n,()=>{pdn=false;lp=null});
+$("paint").onclick=()=>{if(!S.imgs.length){status("Upload an image first.");return}S.paint=!S.paint;$("paint").classList.toggle("on",S.paint);
+  cv.style.touchAction=S.paint?"none":"";setTag();status(S.paint?"Paint mode: white = moves. Nothing painted = whole image moves.":"Mask applied. Preview running.")};
+$("erase").onclick=()=>{S.erase=!S.erase;$("erase").classList.toggle("on",S.erase)};
+$("mclear").onclick=()=>{const im=S.imgs[S.sel];if(!im)return;im.mask.getContext("2d").clearRect(0,0,im.mask.width,im.mask.height);im.hasMask=false;status("Mask reset: whole image moves.")};
 $("play").onclick=()=>{S.playing=!S.playing;$("play").textContent=S.playing?"Pause":"Play"};
 $("clear").onclick=()=>{S.imgs=[];refresh();clock=0;status("Cleared. Showing fallback preview.")};
 
@@ -349,12 +450,12 @@ let url=null;
 function setQ(q){Q=q;cv.width=Math.round(CW*q);cv.height=Math.round(CH*q)}
 function pick(){return ["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=h264","video/webm;codecs=vp8","video/webm;codecs=vp9","video/webm"]
   .find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||""}
-function lock(b){document.querySelectorAll("#controls button,#controls select,#controls input").forEach(e=>e.disabled=b);$("drop").style.pointerEvents=b?"none":""}
+function lock(b){document.querySelectorAll("#controls button,#controls select,#controls input,#controls textarea").forEach(e=>e.disabled=b);$("drop").style.pointerEvents=b?"none":""}
 $("render").onclick=async()=>{
   if(rec)return;
   if(!window.MediaRecorder||!cv.captureStream){status("This browser can't record canvas video. Try Chrome, Edge, Firefox or Safari 14.1+.");return}
   const mime=pick(),ext=mime.includes("mp4")?"mp4":"webm",chunks=[];
-  lock(true);status("Preparing 1080×1920 render…");$("prog").style.width="0";$("recT").textContent="0%";
+  S.paint=false;$("paint").classList.remove("on");cv.style.touchAction="";setTag();lock(true);status("Preparing 1080×1920 render…");$("prog").style.width="0";$("recT").textContent="0%";
   $("dl").classList.remove("on");$("vid").classList.remove("on");$("vid").removeAttribute("src");
   if(url){URL.revokeObjectURL(url);url=null}
   setQ(1);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
@@ -368,6 +469,7 @@ $("render").onclick=async()=>{
   mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   mr.onerror=e=>{status("Recording error: "+(e.error&&e.error.message||"unknown"));end()};
   mr.onstop=()=>{
+    if(!chunks.length){status("Recording produced no data. Try again, or use another browser.");end();return}
     status("Finalizing video file…");
     const blob=new Blob(chunks,{type:mr.mimeType||mime||"video/webm"});
     url=URL.createObjectURL(blob);const dl=$("dl");dl.href=url;dl.download="ink-motion-"+S.D+"s."+ext;dl.classList.add("on");
@@ -381,7 +483,7 @@ $("render").onclick=async()=>{
 };
 function stopRec(){if(rec&&!rec.stopping&&rec.mr.state!=="inactive"){rec.stopping=true;rec.mr.stop()}}
 
-setQ(PQ);fb=makeFallback();refresh();requestAnimationFrame(loop);
+setQ(PQ);fb=makeFallback();parseDesc();refresh();requestAnimationFrame(loop);
 })();
 </script>
 </body>
