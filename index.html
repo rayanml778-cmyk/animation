@@ -16,7 +16,7 @@ html,body{margin:0;background:var(--bg);color:var(--text);
 .stage.over{box-shadow:0 0 0 2px var(--hi)}
 canvas{display:block;width:100%;height:100%}
 .tag,.rec{position:absolute;top:10px;left:10px;padding:5px 10px;border-radius:99px;background:rgba(4,4,4,.72);font-size:12px;color:var(--text)}
-.rec{display:none;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
+.rec{font-size:16px;font-weight:600;display:none;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
 .rec.on{display:flex}.rec i{width:8px;height:8px;border-radius:50%;background:var(--hi);animation:b 1s steps(2) infinite}
 @keyframes b{50%{opacity:.2}}
 .panel{background:var(--panel);border-left:1px solid var(--line);padding:16px;overflow-y:auto;display:grid;gap:14px;align-content:start}
@@ -65,7 +65,7 @@ input[type=range]{width:100%;accent-color:#dcdcdc;height:28px}
     <div class="stage" id="stage">
       <canvas id="cv" width="1080" height="1920" aria-label="Animated monochrome preview"></canvas>
       <div class="tag" id="tag">Fallback preview · drop 9:16 images</div>
-      <div class="rec" id="rec"><i></i><span id="recT">REC</span></div>
+      <div class="rec" id="rec"><i></i><span id="recT">0%</span></div>
     </div>
   </section>
   <aside class="panel" id="panel">
@@ -81,7 +81,7 @@ input[type=range]{width:100%;accent-color:#dcdcdc;height:28px}
           <option value="pulse">Tension pulse &amp; impact</option>
           <option value="close">Close-up focus</option>
         </select></div>
-      <div class="grp"><label class="l"><span>Motion intensity</span><b id="iv">65</b></label><input type="range" id="int" min="0" max="100" value="65"></div>
+      <div class="grp"><label class="l"><span>Motion intensity</span><b id="iv">75</b></label><input type="range" id="int" min="0" max="100" value="75"></div>
       <div class="grp"><label class="l"><span>Motion speed</span><b id="sv">1.0×</b></label><input type="range" id="spd" min="50" max="200" value="100"></div>
       <div class="grp"><label class="l">Clip duration</label>
         <div class="seg" id="dur"><button data-d="5">5s</button><button data-d="8" class="on">8s</button><button data-d="10">10s</button></div></div>
@@ -106,7 +106,9 @@ input[type=range]{width:100%;accent-color:#dcdcdc;height:28px}
 <script>
 (() => {
 "use strict";
-const CW=1080,CH=1920,IW=1458,IH=2592;
+const CW=1080,CH=1920,IW=1188,IH=2112,PQ=.667;
+let Q=PQ,tier=0;
+const base=()=>ctx.setTransform(Q,0,0,Q,0,0);
 const C={black:"#040404",charcoal:"#161616",mid:"#686868",light:"#dcdcdc",white:"#f7f7f7"};
 const $=id=>document.getElementById(id);
 const cv=$("cv"),ctx=cv.getContext("2d",{alpha:false});
@@ -115,7 +117,7 @@ const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),lerp=(a,b,t)=>a+(b-a)*t;
 const sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const ease=u=>u*u*(3-2*u),ease5=u=>u<.5?16*u**5:1-(-2*u+2)**5/2;
 
-const S={imgs:[],style:"auto",I:.65,V:1,D:8,bloom:true,half:true,grain:true,vig:true,dust:true,playing:true};
+const S={imgs:[],style:"auto",I:.75,V:1,D:8,bloom:true,half:true,grain:true,vig:true,dust:true,playing:true};
 let fb=null,rec=null,clock=0,last=performance.now();
 
 /* ---------- image prep: monochrome levels, ink layer, focal points ---------- */
@@ -128,13 +130,16 @@ function prepare(src){
   let lo=0,hi=255,a=0;
   while(lo<254&&(a+=hist[lo])<n*.01)lo++;a=0;
   while(hi>1&&(a+=hist[hi])<n*.008)hi--;
-  const span=Math.max(24,hi-lo),ink=mk(IW,IH),ig=ink.getContext("2d"),ii=ig.createImageData(IW,IH),q=ii.data;
+  const span=Math.max(24,hi-lo);
   for(let i=0;i<n;i++){
     let v=clamp((d[i*4]-lo)/span,0,1);v=lerp(v,v*v*(3-2*v),.6);
-    const o=(4+v*243)|0;d[i*4]=d[i*4+1]=d[i*4+2]=o;d[i*4+3]=255;
-    q[i*4]=q[i*4+1]=q[i*4+2]=4;q[i*4+3]=(1-sm(.12,.5,v))*230;
+    d[i*4]=d[i*4+1]=d[i*4+2]=(4+v*243)|0;d[i*4+3]=255;
   }
-  g.putImageData(id,0,0);ig.putImageData(ii,0,0);
+  g.putImageData(id,0,0);
+  const ink=mk(IW>>1,IH>>1),ig=ink.getContext("2d",{willReadFrequently:true});ig.drawImage(c,0,0,ink.width,ink.height);
+  const ii=ig.getImageData(0,0,ink.width,ink.height),q=ii.data;
+  for(let i=0;i<q.length;i+=4){const v=(q[i]-4)/243;q[i]=q[i+1]=q[i+2]=4;q[i+3]=(1-sm(.12,.5,v))*230}
+  ig.putImageData(ii,0,0);
   return {c,ink,focal:findFocal(c)};
 }
 function findFocal(c){
@@ -179,81 +184,87 @@ function makeFallback(){
 function beat(t){const ph=t*66*S.V/60,b=ph%1;return Math.exp(-b*6)*(Math.floor(ph)%4===0?1:.55)}
 function cam(st,u,t,im,idx,n){
   u=clamp(u,0,1);
-  const I=S.I,V=S.V,F=im.focal,f0=F[0],f1=F[1],f2=F[2],e=ease(u);
-  let z=1.05,x=.5,y=.5,sx=0,sy=0,fl=0;
+  const I=S.I,V=S.V,F=im.focal,f0=F[0],f1=F[1],f2=F[2],e=ease(u),A=.4+I;
+  let z=1.12,x=.5,y=.5,sx=0,sy=0,fl=0;
   if(st==="auto")st=n>1?["push","whip","close","pulse"][idx%4]:"mix";
-  if(st==="push"){                                   // slow zoom-in + diagonal drift + focal pull
-    z=1.05+.32*I*e;x=.5-.04*I+.09*I*u+(f0[0]-.5)*.3*e;y=.5-.035*I+.07*I*u+(f0[1]-.5)*.3*e;
-  }else if(st==="whip"){                             // hold, then fast glide between focal details
+  if(st==="push"){
+    z=1.12+.5*I*e;x=.5-.06*I+.12*I*u+(f0[0]-.5)*.5*e;y=.5-.05*I+.1*I*u+(f0[1]-.5)*.5*e;
+  }else if(st==="whip"){
     const legs=V<.8?1:V<1.4?2:3,p=u*legs,k=Math.min(legs-1,Math.floor(p)),q=p-k,w=q<.5?0:ease5((q-.5)*2);
-    const A=[f0,f1,f2][k],B=[f1,f2,f0][k];
-    x=lerp(A[0],B[0],w);y=lerp(A[1],B[1],w)-.01*I*Math.sin(Math.PI*w);z=1.2+.22*I*e;
-  }else if(st==="pulse"){                            // breathing zoom + impact shake on beats
-    const env=beat(t);z=1.08+.14*I*e+.035*I*env;x=.5+(f0[0]-.5)*.35;y=.5+(f0[1]-.5)*.35;
-    sx=Math.sin(t*131)*9*env*I;sy=Math.cos(t*107)*7*env*I;fl=.1*I*env;
-  }else if(st==="close"){                            // tight framing on the strongest detail
-    z=1.5+.45*I*e+.02*Math.sin(t*1.3*V);const m=sm(.4,1,u)*.6;
-    x=lerp(f0[0],f1[0],m)+Math.sin(t*.6*V)*.006*(.5+I);y=lerp(f0[1],f1[1],m)+Math.cos(t*.5*V)*.006*(.5+I);
-  }else{                                             // mix: one continuous path (single image)
-    const a=ease5(sm(.36,.5,u)),c=ease(sm(.58,1,u)),env=beat(t)*.45;
-    x=lerp(lerp(.5,f0[0],ease(sm(0,.36,u))*.6),f1[0],a);y=lerp(lerp(.5,f0[1],ease(sm(0,.36,u))*.6),f1[1],a);
+    const a=[f0,f1,f2][k],b=[f1,f2,f0][k];
+    x=lerp(a[0],b[0],w);y=lerp(a[1],b[1],w)-.015*I*Math.sin(Math.PI*w);z=1.3+.3*I*e;
+  }else if(st==="pulse"){
+    const env=beat(t);z=1.14+.2*I*e+.05*I*env;x=.5+(f0[0]-.5)*.45;y=.5+(f0[1]-.5)*.45;
+    sx=Math.sin(t*131)*12*env*I;sy=Math.cos(t*107)*9*env*I;fl=.12*I*env;
+  }else if(st==="close"){
+    z=1.7+.6*I*e+.025*Math.sin(t*1.3*V);const m=sm(.35,1,u)*.7;
+    x=lerp(f0[0],f1[0],m)+Math.sin(t*.6*V)*.01*A;y=lerp(f0[1],f1[1],m)+Math.cos(t*.5*V)*.01*A;
+  }else{
+    const a=ease5(sm(.34,.5,u)),c=ease(sm(.58,1,u)),env=beat(t)*.5,b=ease(sm(0,.34,u))*.6;
+    x=lerp(lerp(.5,f0[0],b),f1[0],a);y=lerp(lerp(.5,f0[1],b),f1[1],a);
     x=lerp(x,f2[0],c*.7);y=lerp(y,f2[1],c*.7);
-    z=1.05+.42*I*e+.08*I*Math.sin(Math.PI*sm(.36,.5,u))+.025*I*env;
-    sx=Math.sin(t*131)*8*env*I;sy=Math.cos(t*107)*6*env*I;fl=.06*I*env;
+    z=1.12+.55*I*e+.12*I*Math.sin(Math.PI*sm(.34,.5,u))+.04*I*env;
+    sx=Math.sin(t*131)*10*env*I;sy=Math.cos(t*107)*8*env*I;fl=.07*I*env;
   }
-  x+=Math.sin(t*.35*V)*.004*I;y+=Math.cos(t*.29*V)*.004*I;
+  x+=Math.sin(t*.9*V)*.006*A;y+=Math.cos(t*.7*V)*.006*A;z*=1+.012*A*Math.sin(t*1.1*V);
   const hw=.5/z;
   return {z,x:clamp(x,hw,1-hw),y:clamp(y,hw,1-hw),sx,sy,fl};
 }
 function drawOne(im,c,a){
-  const sw=IW/c.z,sh=IH/c.z,sx=clamp(c.x*IW-sw/2,0,IW-sw),sy=clamp(c.y*IH-sh/2,0,IH-sh),m=1.015;
-  ctx.setTransform(m,0,0,m,(CW-m*CW)/2+c.sx,(CH-m*CH)/2+c.sy);
+  const sw=IW/c.z,sh=IH/c.z,sx=clamp(c.x*IW-sw/2,0,IW-sw),sy=clamp(c.y*IH-sh/2,0,IH-sh),m=1.015*Q;
+  ctx.setTransform(m,0,0,m,(CW*Q-m*CW)/2+c.sx*Q,(CH*Q-m*CH)/2+c.sy*Q);
   ctx.globalAlpha=a;ctx.drawImage(im.c,sx,sy,sw,sh,0,0,CW,CH);
-  const par=.3+.3*S.I;                               // ink layer drifts slightly faster -> depth
-  if(par>.31){const z2=c.z*1.012,w2=IW/z2,h2=IH/z2,x2=.5+(c.x-.5)*1.08,y2=.5+(c.y-.5)*1.08;
-    ctx.globalAlpha=a*par;ctx.drawImage(im.ink,clamp(x2*IW-w2/2,0,IW-w2),clamp(y2*IH-h2/2,0,IH-h2),w2,h2,0,0,CW,CH)}
-  ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
+  if(S.I>.02){                                       // ink layer drifts slightly faster -> depth
+    const z2=c.z*1.012,w2=IW/z2,h2=IH/z2,x2=.5+(c.x-.5)*1.08,y2=.5+(c.y-.5)*1.08,k=im.ink.width/IW;
+    ctx.globalAlpha=a*(.3+.3*S.I);
+    ctx.drawImage(im.ink,clamp(x2*IW-w2/2,0,IW-w2)*k,clamp(y2*IH-h2/2,0,IH-h2)*k,w2*k,h2*k,0,0,CW,CH);
+  }
+  base();ctx.globalAlpha=1;
 }
 function layer(im,idx,n,u,t,seg,alpha){
   const st=S.style,c0=cam(st,u,t,im,idx,n),c1=cam(st,u-.016/seg,t-.016,im,idx,n);
-  const v=Math.hypot((c0.x-c1.x)*CW*c0.z,(c0.y-c1.y)*CH*c0.z),ns=clamp(1+Math.floor(v/26),1,5);
+  const v=Math.hypot((c0.x-c1.x)*CW*c0.z,(c0.y-c1.y)*CH*c0.z),ns=tier<1?clamp(1+Math.floor(v/30),1,4):1;
   drawOne(im,c0,alpha);                              // whip frames get motion-blur trail samples
   for(let k=1;k<ns;k++)drawOne(im,cam(st,u-(k*.01)/seg,t-k*.01,im,idx,n),alpha/(k+1));
   return c0.fl;
 }
 
-/* ---------- FX ---------- */
-const hp=(()=>{const t=mk(9,9),g=t.getContext("2d");g.fillStyle=C.white;g.fillRect(0,0,9,9);g.fillStyle=C.mid;
+/* ---------- FX (kept cheap: pre-baked layers, few full-screen blends) ---------- */
+const mkNoise=(w,h)=>{const t=mk(w,h),g=t.getContext("2d"),id=g.createImageData(w,h);
+  for(let i=0;i<w*h;i++){const v=Math.random()*255;id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=v;id.data[i*4+3]=Math.random()*210}
+  g.putImageData(id,0,0);return t};
+const GR=[mkNoise(360,640),mkNoise(360,640),mkNoise(360,640)];
+const OVL=mk(CW,CH),oX=OVL.getContext("2d");
+const dots=(()=>{const t=mk(9,9),g=t.getContext("2d");g.fillStyle="rgba(4,4,4,.5)";
   for(const [x,y] of [[4.5,4.5],[0,0],[9,0],[0,9],[9,9]]){g.beginPath();g.arc(x,y,1.9,0,6.2832);g.fill()}
   return ctx.createPattern(t,"repeat")})();
-const gp=(()=>{const t=mk(256,256),g=t.getContext("2d"),id=g.createImageData(256,256);
-  for(let i=0;i<65536;i++){const v=Math.random()*255;id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=v;id.data[i*4+3]=Math.random()*200}
-  g.putImageData(id,0,0);return ctx.createPattern(t,"repeat")})();
-const vg=(()=>{const g=ctx.createRadialGradient(CW/2,CH/2,CH*.26,CW/2,CH/2,CH*.68);
-  g.addColorStop(0,"rgba(4,4,4,0)");g.addColorStop(1,"rgba(4,4,4,.64)");return g})();
-const bA=mk(144,256),bT=mk(144,256),bB=mk(36,64),aX=bA.getContext("2d"),tX=bT.getContext("2d"),bX=bB.getContext("2d");
-const dust=Array.from({length:80},(_,i)=>({x:Math.random()*CW,y:Math.random()*CH,r:1+Math.random()*3.5,
+function buildOvl(){
+  oX.clearRect(0,0,CW,CH);
+  if(S.half){oX.fillStyle=dots;oX.fillRect(0,0,CW,CH)}
+  if(S.vig){const g=oX.createRadialGradient(CW/2,CH/2,CH*.26,CW/2,CH/2,CH*.68);
+    g.addColorStop(0,"rgba(4,4,4,0)");g.addColorStop(1,"rgba(4,4,4,.64)");oX.fillStyle=g;oX.fillRect(0,0,CW,CH)}
+}
+const bA=mk(108,192),bT=mk(108,192),bB=mk(27,48),aX=bA.getContext("2d"),tX=bT.getContext("2d"),bX=bB.getContext("2d");
+const dust=Array.from({length:70},(_,i)=>({x:Math.random()*CW,y:Math.random()*CH,r:1+Math.random()*3.5,
   vx:6+Math.random()*16,vy:10+Math.random()*30,a:.15+Math.random()*.45,f:.5+Math.random()*1.5,p:Math.random()*6.3,
   c:[C.white,C.mid,C.black][i%3]}));
 function bloom(){
-  aX.globalCompositeOperation="source-over";aX.drawImage(cv,0,0,144,256);
+  aX.globalCompositeOperation="source-over";aX.drawImage(cv,0,0,108,192);
   tX.drawImage(bA,0,0);aX.globalCompositeOperation="multiply";aX.drawImage(bT,0,0);aX.globalCompositeOperation="source-over";
-  bX.drawImage(bA,0,0,36,64);
-  ctx.globalCompositeOperation="screen";ctx.globalAlpha=.5;ctx.drawImage(bB,0,0,CW,CH);
-  ctx.globalAlpha=.28;ctx.drawImage(bA,0,0,CW,CH);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+  bX.drawImage(bA,0,0,27,48);
+  ctx.globalCompositeOperation="screen";ctx.globalAlpha=.6;ctx.drawImage(bB,0,0,CW,CH);
+  ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
 }
+let gf=0,ovlKey="";
 function fx(t,fl){
-  if(S.bloom)bloom();
-  if(S.half){ctx.globalCompositeOperation="multiply";ctx.globalAlpha=.55;ctx.fillStyle=hp;
-    ctx.save();ctx.translate((t*5)%9,(t*3)%9);ctx.fillRect(-9,-9,CW+9,CH+9);ctx.restore();
-    ctx.globalCompositeOperation="source-over";ctx.globalAlpha=1}
-  if(S.dust){const V=S.V;for(const p of dust){
+  if(S.bloom&&tier<2)bloom();
+  const key=S.half+"|"+S.vig;if(key!==ovlKey){ovlKey=key;buildOvl()}
+  if(S.half||S.vig)ctx.drawImage(OVL,0,0,CW,CH);
+  if(S.dust&&tier<1){const V=S.V;for(const p of dust){
     const x=((p.x+t*p.vx*V+Math.sin(t*.4+p.p)*30)%CW+CW)%CW,y=((p.y-t*p.vy*V)%CH+CH)%CH;
     ctx.globalAlpha=p.a*(.6+.4*Math.sin(t*p.f+p.p));ctx.fillStyle=p.c;ctx.beginPath();ctx.arc(x,y,p.r,0,6.2832);ctx.fill()}
     ctx.globalAlpha=1}
-  if(S.vig){ctx.fillStyle=vg;ctx.fillRect(0,0,CW,CH)}
-  if(S.grain){ctx.save();ctx.translate(-Math.random()*256,-Math.random()*256);ctx.globalAlpha=.2;ctx.fillStyle=gp;
-    ctx.fillRect(0,0,CW+256,CH+256);ctx.restore();ctx.globalAlpha=1}
+  if(S.grain){ctx.globalAlpha=.2;ctx.drawImage(GR[(gf++)%3],0,0,CW,CH);ctx.globalAlpha=1}
   if(fl>.005){ctx.globalAlpha=Math.min(.35,fl);ctx.fillStyle=C.white;ctx.fillRect(0,0,CW,CH);ctx.globalAlpha=1}
   const fe=Math.min(t,S.D-t)/.3;
   if(fe<1){ctx.globalAlpha=1-Math.max(0,fe);ctx.fillStyle=C.black;ctx.fillRect(0,0,CW,CH);ctx.globalAlpha=1}
@@ -263,7 +274,7 @@ function fx(t,fl){
 function list(){return S.imgs.length?S.imgs:[fb]}
 function draw(t){
   const L=list(),n=L.length,seg=S.D/n,h=n>1?Math.min(.25,seg*.12):0;
-  ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+  base();ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
   ctx.fillStyle=C.black;ctx.fillRect(0,0,CW,CH);
   let fl=0;const k=Math.round(t/seg);
   if(n>1&&k>=1&&k<n&&Math.abs(t-k*seg)<h){
@@ -273,16 +284,23 @@ function draw(t){
   }else{const i=Math.min(n-1,Math.floor(t/seg));fl=layer(L[i],i,n,clamp((t-i*seg)/seg,0,1),t,seg,1)}
   fx(t,fl);
 }
+let ft=16,lastTier=0;
 function loop(now){
-  const dt=Math.min(.1,(now-last)/1000);last=now;let t;
+  requestAnimationFrame(loop);
+  const dt=Math.min(.1,(now-last)/1000);last=now;
+  ft=ft*.9+dt*1000*.1;
+  if(ft>48&&tier<2&&now-lastTier>1500){tier++;lastTier=now;ft=16;if(!rec)status("Slow device detected: lighter FX enabled so motion stays smooth.")}
+  let t;
   if(rec){
-    const e=Math.max(0,(performance.now()-rec.start)/1000);t=Math.min(e,S.D-.001);
-    $("prog").style.width=Math.min(100,e/S.D*100)+"%";
-    $("recT").textContent="REC "+t.toFixed(1)+" / "+S.D+".0s";
-    status("Rendering "+t.toFixed(1)+"s of "+S.D+"s · keep this tab in front");
+    const e=Math.max(0,(performance.now()-rec.start)/1000),pct=Math.min(100,Math.round(e/S.D*100));
+    t=Math.min(e,S.D-.001);$("prog").style.width=pct+"%";$("recT").textContent=pct+"%";
+    status("Rendering "+pct+"% · keep this tab in front");
     if(e>=S.D)stopRec();
   }else{if(S.playing)clock=(clock+dt)%S.D;t=clock}
-  draw(t);requestAnimationFrame(loop);
+  try{
+    draw(t);
+    if(rec&&rec.track&&now-rec.lastCap>=31){rec.track.requestFrame();rec.lastCap=now;rec.frames++}
+  }catch(err){console.error(err);status("Draw error: "+err.message)}
 }
 
 /* ---------- UI ---------- */
@@ -328,35 +346,42 @@ $("clear").onclick=()=>{S.imgs=[];refresh();clock=0;status("Cleared. Showing fal
 
 /* ---------- video export ---------- */
 let url=null;
-function pick(){return ["video/webm;codecs=vp9","video/webm;codecs=vp8","video/webm","video/mp4;codecs=avc1","video/mp4"]
+function setQ(q){Q=q;cv.width=Math.round(CW*q);cv.height=Math.round(CH*q)}
+function pick(){return ["video/mp4;codecs=avc1","video/mp4","video/webm;codecs=h264","video/webm;codecs=vp8","video/webm;codecs=vp9","video/webm"]
   .find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported(t))||""}
 function lock(b){document.querySelectorAll("#controls button,#controls select,#controls input").forEach(e=>e.disabled=b);$("drop").style.pointerEvents=b?"none":""}
-$("render").onclick=()=>{
+$("render").onclick=async()=>{
   if(rec)return;
   if(!window.MediaRecorder||!cv.captureStream){status("This browser can't record canvas video. Try Chrome, Edge, Firefox or Safari 14.1+.");return}
-  const mime=pick(),ext=mime.includes("mp4")?"mp4":"webm",chunks=[];let mr;
-  try{mr=new MediaRecorder(cv.captureStream(30),mime?{mimeType:mime,videoBitsPerSecond:16e6}:{videoBitsPerSecond:16e6})}
-  catch(e){status("Could not start recorder: "+e.message);return}
-  if(url){URL.revokeObjectURL(url);url=null}
+  const mime=pick(),ext=mime.includes("mp4")?"mp4":"webm",chunks=[];
+  lock(true);status("Preparing 1080×1920 render…");$("prog").style.width="0";$("recT").textContent="0%";
   $("dl").classList.remove("on");$("vid").classList.remove("on");$("vid").removeAttribute("src");
+  if(url){URL.revokeObjectURL(url);url=null}
+  setQ(1);await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  let stream,track,mr;
+  try{
+    stream=cv.captureStream(0);track=stream.getVideoTracks()[0];
+    if(typeof track.requestFrame!=="function"){stream.getTracks().forEach(x=>x.stop());stream=cv.captureStream(30);track=null}
+    mr=new MediaRecorder(stream,mime?{mimeType:mime,videoBitsPerSecond:16e6}:{videoBitsPerSecond:16e6});
+  }catch(e){status("Could not start recorder: "+e.message);setQ(PQ);lock(false);return}
+  function end(){rec=null;$("rec").classList.remove("on");setQ(PQ);lock(false)}
   mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   mr.onerror=e=>{status("Recording error: "+(e.error&&e.error.message||"unknown"));end()};
   mr.onstop=()=>{
     status("Finalizing video file…");
     const blob=new Blob(chunks,{type:mr.mimeType||mime||"video/webm"});
     url=URL.createObjectURL(blob);const dl=$("dl");dl.href=url;dl.download="ink-motion-"+S.D+"s."+ext;dl.classList.add("on");
-    const v=$("vid");v.src=url;v.classList.add("on");
-    status("Done · "+(blob.size/1048576).toFixed(2)+" MB "+ext.toUpperCase()+". Use Download video below.");
-    $("prog").style.width="100%";end();
+    const v=$("vid");v.src=url;v.classList.add("on");$("prog").style.width="100%";
+    status("Done 100% · "+(blob.size/1048576).toFixed(2)+" MB "+ext.toUpperCase()+". Use Download video below.");
+    end();
   };
-  function end(){rec=null;$("rec").classList.remove("on");lock(false)}
-  lock(true);S.playing=true;$("play").textContent="Pause";$("prog").style.width="0";
-  rec={start:performance.now(),mr,stopping:false};$("rec").classList.add("on");
-  mr.start(250);setTimeout(stopRec,S.D*1000+400);
+  S.playing=true;$("play").textContent="Pause";clock=0;
+  rec={start:performance.now(),mr,track,frames:0,lastCap:0,stopping:false};$("rec").classList.add("on");
+  mr.start(250);setTimeout(stopRec,S.D*1000+500);
 };
 function stopRec(){if(rec&&!rec.stopping&&rec.mr.state!=="inactive"){rec.stopping=true;rec.mr.stop()}}
 
-fb=makeFallback();refresh();requestAnimationFrame(loop);
+setQ(PQ);fb=makeFallback();refresh();requestAnimationFrame(loop);
 })();
 </script>
 </body>
